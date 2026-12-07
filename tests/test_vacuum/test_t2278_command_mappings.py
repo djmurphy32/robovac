@@ -36,6 +36,8 @@ class TestT2278DpsCodes:
         assert dps_codes["FAN_SPEED"] == "158"
         assert dps_codes["LOCATE"] == "160"
         assert dps_codes["BATTERY_LEVEL"] == "163"
+        assert dps_codes["ERROR_CODE"] == "177"
+        assert dps_codes["ACTIVE_ERRORS"] == "178"
 
 
 class TestT2278ModeCommand:
@@ -135,6 +137,8 @@ class TestT2278CommandCodes:
         assert commands[RobovacCommand.FAN_SPEED]["code"] == 158
         assert commands[RobovacCommand.LOCATE]["code"] == 160
         assert commands[RobovacCommand.BATTERY]["code"] == 163
+        assert commands[RobovacCommand.ERROR]["code"] == 177
+        assert commands[RobovacCommand.ACTIVE_ERRORS]["code"] == 178
 
 
 class TestT2278ActivityMapping:
@@ -178,3 +182,65 @@ class TestT2278ActivityMapping:
         mapping = mock_t2278_robovac.model_details.activity_mapping
         assert mapping["Sleeping"] == VacuumActivity.IDLE
         assert mapping["Standby"] == VacuumActivity.IDLE
+
+
+class TestT2278ErrorDecoding:
+    """Test T2278 DPS 177/178 error decoding using payloads captured from a real device."""
+
+    # Captured from a T2278 (firmware as of 2026-12) with the robot lifted off the floor.
+    ROBOT_SUSPENDED = "FAjM59+6x9rvzgEaAto2UgQSAto2"
+    # Captured when the error cleared (timestamp only, empty new_code).
+    CLEARED = "DAj69+D6x9rvzgFSAA=="
+    # Captured on DPS 178 shortly after a clean started.
+    POSITIONING_PROMPT = "DQjT45fbxdrvzgESAR8="
+    # Captured on DPS 178 at clean start (timestamp only).
+    ACTIVE_ERRORS_EMPTY = "CgjXm9S+w9rvzgE="
+
+    def test_decode_robot_suspended(self) -> None:
+        """Lifting the robot reports code 7002 on DPS 177."""
+        from custom_components.robovac.vacuums.T2278 import T2278
+
+        assert T2278.decode_dps(177, self.ROBOT_SUSPENDED) == "Robot suspended"
+
+    def test_decode_cleared(self) -> None:
+        """An empty ErrorCode message decodes to no_error."""
+        from custom_components.robovac.vacuums.T2278 import T2278
+
+        assert T2278.decode_dps(177, self.CLEARED) == "no_error"
+        assert T2278.decode_dps(178, self.ACTIVE_ERRORS_EMPTY) == "no_error"
+
+    def test_decode_positioning_prompt(self) -> None:
+        """DPS 178 carries prompt code 31."""
+        from custom_components.robovac.vacuums.T2278 import T2278
+
+        assert T2278.decode_dps(178, self.POSITIONING_PROMPT) == "Positioning successful"
+
+    def test_decode_other_dps_falls_back(self) -> None:
+        """Non-error DPS return None so the lookup table is used."""
+        from custom_components.robovac.vacuums.T2278 import T2278
+
+        assert T2278.decode_dps(153, "BgoAEAUyAA==") is None
+
+    def test_decode_invalid_payload_returns_none(self) -> None:
+        """A non-protobuf value (e.g. CONNECTION_FAILED) falls back instead of raising."""
+        from custom_components.robovac.vacuums.T2278 import T2278
+
+        assert T2278.decode_dps(177, "CONNECTION_FAILED") is None
+
+    def test_human_readable_error(self, mock_t2278_robovac: RoboVac) -> None:
+        """The RoboVac error lookup goes through decode_dps."""
+        assert (
+            mock_t2278_robovac.getRoboVacHumanReadableValue(RobovacCommand.ERROR, self.ROBOT_SUSPENDED)
+            == "Robot suspended"
+        )
+        assert (
+            mock_t2278_robovac.getRoboVacHumanReadableValue(RobovacCommand.ERROR, self.CLEARED)
+            == "no_error"
+        )
+
+    def test_status_still_uses_lookup_table(self, mock_t2278_robovac: RoboVac) -> None:
+        """Adding decode_dps must not change STATUS decoding."""
+        assert (
+            mock_t2278_robovac.getRoboVacHumanReadableValue(RobovacCommand.STATUS, "CAoCCAIQBTIA")
+            == "Zone Cleaning"
+        )
