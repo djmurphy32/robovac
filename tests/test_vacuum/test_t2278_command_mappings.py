@@ -176,6 +176,7 @@ class TestT2278ActivityMapping:
         """Test returning state maps to VacuumActivity.RETURNING."""
         mapping = mock_t2278_robovac.model_details.activity_mapping
         assert mapping["Heading Home"] == VacuumActivity.RETURNING
+        assert mapping["Room Heading Home"] == VacuumActivity.RETURNING
 
     def test_activity_mapping_idle_states(self, mock_t2278_robovac: RoboVac) -> None:
         """Test idle states map to VacuumActivity.IDLE."""
@@ -201,6 +202,20 @@ class TestT2278ErrorDecoding:
         from custom_components.robovac.vacuums.T2278 import T2278
 
         assert T2278.decode_dps(177, self.ROBOT_SUSPENDED) == "Robot suspended"
+
+    @pytest.mark.parametrize(
+        ("payload", "expected"),
+        [
+            ("FAiOsK65u9/vzgEaAsUXUgQSAsUX", "Robot water tank low"),  # 3013
+            ("FAiO7Oir8fjvzgEaAqcxUgQSAqcx", "Hair cutting component stuck"),  # 6311
+            ("FAiYqeCz3eDvzgEaAoo3UgQSAoo3", "Inaccessible areas not cleaned"),  # 7050
+        ],
+    )
+    def test_decode_captured_codes(self, payload: str, expected: str) -> None:
+        """Codes captured on DPS 177 during scheduled cleans."""
+        from custom_components.robovac.vacuums.T2278 import T2278
+
+        assert T2278.decode_dps(177, payload) == expected
 
     def test_decode_cleared(self) -> None:
         """An empty ErrorCode message decodes to no_error."""
@@ -243,4 +258,11 @@ class TestT2278ErrorDecoding:
         assert (
             mock_t2278_robovac.getRoboVacHumanReadableValue(RobovacCommand.STATUS, "CAoCCAIQBTIA")
             == "Zone Cleaning"
+        )
+
+    def test_status_mid_clean_return(self, mock_t2278_robovac: RoboVac) -> None:
+        """Returning to the dock part-way through a room clean is recognised."""
+        assert (
+            mock_t2278_robovac.getRoboVacHumanReadableValue(RobovacCommand.STATUS, "CAoCCAEQB0IA")
+            == "Room Heading Home"
         )

@@ -35,6 +35,10 @@ T2277_ERROR_CODES = {
     2213: "Side brush stuck",
     # Dust system
     2310: "Dust box missing",
+    # Water system
+    3013: "Robot water tank low",
+    # Hair cutting
+    6311: "Hair cutting component stuck",
     # Sensors
     4012: "Laser sensor stuck",
     4011: "Laser sensor blocked",

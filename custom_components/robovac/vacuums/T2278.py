@@ -75,6 +75,7 @@ class T2278(RobovacModelDetails):
                 "CAoAEAUyAggB": "Paused",
                 "CAoCCAEQBTIA": "Room Cleaning",
                 "CAoCCAEQBVIA": "Room Positioning",
+                "CAoCCAEQB0IA": "Room Heading Home",  # mid-clean, then resumes
                 "CAoCCAIQBTIA": "Zone Cleaning",
                 "CAoCCAIQBVIA": "Zone Positioning",
                 "CgoCCAEQBTICCAE=": "Room Paused",
@@ -125,6 +126,7 @@ class T2278(RobovacModelDetails):
         "Paused": VacuumActivity.PAUSED,
         "Positioning": VacuumActivity.CLEANING,
         "Room Cleaning": VacuumActivity.CLEANING,
+        "Room Heading Home": VacuumActivity.RETURNING,
         "Room Paused": VacuumActivity.PAUSED,
         "Room Positioning": VacuumActivity.CLEANING,
         "Sleeping": VacuumActivity.IDLE,
